@@ -97,7 +97,7 @@ fun ContactMeDropdown() {
     AnimatedVisibility(expanded) {
       Column {
         val emailMe = Intent(Intent.ACTION_SENDTO)
-        emailMe.data = "mailto:luis@mtu.lol".toUri()
+        emailMe.data = "mailto:apollo@zbsgb.co.uk".toUri()
         Card(
           modifier = Modifier
             .padding(
@@ -126,7 +126,7 @@ fun ContactMeDropdown() {
                 "Email",
               )
               Text(
-                text = "luis@mtu.lol",
+                text = "apollo@zbsgb.co.uk",
                 style = MaterialTheme.typography.labelSmall
               )
             }
@@ -174,19 +174,15 @@ fun ContactMeDropdown() {
             )
           }
         }
-        val goToKoFi = remember {
-          Intent(
-            Intent.ACTION_VIEW,
-            "https://ko-fi.com/larveyofficial".toUri()
-          )
-        }
         Card(
           modifier = Modifier.padding(
             horizontal = 8.dp,
             vertical = 4.dp
           ),
-          onClick = { context.startActivity(goToKoFi) },
-          colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)
+          colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.55f),
+            contentColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f)
+          )
         ) {
           Row(
             Modifier
@@ -198,16 +194,18 @@ fun ContactMeDropdown() {
             Icon(
               imageVector = Icons.Rounded.Coffee,
               contentDescription = "Tip Icon",
-              tint = MaterialTheme.colorScheme.primary,
+              tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f),
               modifier = Modifier.padding(end = 8.dp)
             )
             Text(
               "Leave a tip",
-              Modifier.weight(1f)
+              modifier = Modifier.weight(1f),
+              color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f)
             )
             Icon(
               imageVector = Icons.AutoMirrored.Rounded.ArrowRight,
-              contentDescription = "Right Arrow"
+              contentDescription = null,
+              tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f)
             )
           }
         }

@@ -16,8 +16,6 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.ExitTransition
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
@@ -38,15 +36,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.grid.rememberLazyGridState
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.automirrored.rounded.ViewList
-import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.GridView
 import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.rounded.Radio
 import androidx.compose.material.icons.rounded.MusicNote
@@ -54,8 +46,6 @@ import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.BottomAppBar
 import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FabPosition
-import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalMinimumInteractiveComponentSize
@@ -101,18 +91,17 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.media3.session.MediaController
+import com.zbsuk.radioplayer.R
 import com.larvey.azuracastplayer.db.settings.SettingsViewModel
 import com.larvey.azuracastplayer.db.settings.SettingsViewModel.SettingsModelProvider
 import com.larvey.azuracastplayer.session.rememberManagedMediaController
 import com.larvey.azuracastplayer.state.PlayerState
 import com.larvey.azuracastplayer.state.state
 import com.larvey.azuracastplayer.ui.discovery.Discovery
-import com.larvey.azuracastplayer.ui.mainActivity.addStations.AddStationSheet
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onSizeChanged
 import com.larvey.azuracastplayer.ui.mainActivity.components.FloatingExpressiveNavBar
 import com.larvey.azuracastplayer.ui.mainActivity.components.MiniPlayer
-import com.larvey.azuracastplayer.ui.mainActivity.radios.MyRadios
 import com.larvey.azuracastplayer.ui.mainActivity.settings.SettingsSheet
 import com.larvey.azuracastplayer.ui.mainActivity.radios.RadioScreen
 import com.larvey.azuracastplayer.ui.nowplaying.ExpandingNowPlayer
@@ -120,7 +109,6 @@ import com.larvey.azuracastplayer.ui.nowplaying.NowPlayingPane
 import com.larvey.azuracastplayer.ui.nowplaying.rememberExpandingPlayerState
 import com.larvey.azuracastplayer.ui.theme.AzuraCastPlayerTheme
 import com.larvey.azuracastplayer.utils.ReverseLayoutDirection
-import com.larvey.azuracastplayer.utils.albumColors
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -250,8 +238,6 @@ class MainActivity : ComponentActivity() {
 
         val scope = rememberCoroutineScope()
 
-        val showAddDialog = remember { mutableStateOf(false) }
-
         // Phone Now Playing is one continuous surface that grows from the mini bar into the full
         // screen; this drives its 0..1 expansion. (Tablets keep the side pane and the modal sheet.)
         val expandingPlayerState = rememberExpandingPlayerState()
@@ -283,29 +269,6 @@ class MainActivity : ComponentActivity() {
         // resting width instead of snapping to full width when its pane-reserved padding drops.
         var hideMiniForDock by remember { mutableStateOf(false) }
 
-        //region List States for MyRadios
-        val lazyListState = rememberLazyListState()
-        val lazyGridState = rememberLazyGridState()
-        //endregion
-
-        //region List editing variables
-        val editingList = remember { mutableStateOf(false) }
-        val confirmEdit = remember { mutableStateOf(false) }
-        //endregion
-
-        //region Animated Add Button Colors
-        val fabColors = albumColors(mainActivityViewModel?.palette?.value)
-        val animatedFabColor = animateColorAsState(
-          targetValue = fabColors.accent,
-          label = "Fab Color"
-        )
-
-        val animatedFabIconTint = animateColorAsState(
-          targetValue = fabColors.onAccent,
-          label = "Fab Icon Color"
-        )
-        //endregion
-
         val settingsDrawer = rememberDrawerState(DrawerValue.Closed)
 
         val isWide = (windowSizeClass.minWidthDp != 0 && windowSizeClass.minHeightDp != 0)
@@ -316,13 +279,6 @@ class MainActivity : ComponentActivity() {
         // like a phone. Derived from the directive (fresh window metrics), NOT the flaky navigator
         // pane value. This — not `isWide` — is what gates which Now Playing surface is used.
         val splitViewActive = customDirective.maxHorizontalPartitions > 1
-
-        // Lift the FAB above the mini player when it's showing. The mini bar is now an overlay
-        // (not in the Scaffold's bottomBar), so the Scaffold no longer reserves space for it.
-        val fabMiniInset by animateDpAsState(
-          targetValue = if (!splitViewActive && playerState?.currentMediaItem?.mediaId != null) 84.dp else 0.dp,
-          label = "Fab Mini Inset"
-        )
 
         // Phones get the custom FloatingExpressiveNavBar (rendered in the bottomBar), so suppress
         // the NavigationSuiteScaffold's own bar; tablets keep the stock NavigationRail.
@@ -336,28 +292,8 @@ class MainActivity : ComponentActivity() {
           LockScreenOrientation(ActivityInfo.SCREEN_ORIENTATION_PORTRAIT)
         }
 
-        val topBarContainerColor = (
-            if (currentDestination == AppDestinations.STATIONS) {
-              if ((!lazyGridState.canScrollBackward && radioListMode == true)
-                || (!lazyListState.canScrollBackward) && radioListMode == false
-              )
-                MaterialTheme.colorScheme.background
-              else
-                MaterialTheme.colorScheme.surfaceContainer
-            } else {
-              MaterialTheme.colorScheme.background
-            })
-        val topBarTitleColor = (
-            if (currentDestination == AppDestinations.STATIONS) {
-              if ((!lazyGridState.canScrollBackward && radioListMode == true)
-                || (!lazyListState.canScrollBackward) && radioListMode == false
-              )
-                MaterialTheme.colorScheme.onBackground
-              else
-                MaterialTheme.colorScheme.onSurface
-            } else {
-              MaterialTheme.colorScheme.onBackground
-            })
+        val topBarContainerColor = MaterialTheme.colorScheme.background
+        val topBarTitleColor = MaterialTheme.colorScheme.onBackground
 
         BackHandler(currentDestination != AppDestinations.STATIONS) {
           if (isWide && currentDestination == AppDestinations.DISCOVER && discoveryViewingStation.value) {
@@ -415,6 +351,7 @@ class MainActivity : ComponentActivity() {
                               )
                             },
                             selected = it == currentDestination,
+                            enabled = it != AppDestinations.DISCOVER,
                             onClick = {
                               if (!isWide) {
                                 currentDestination = it
@@ -454,23 +391,7 @@ class MainActivity : ComponentActivity() {
                             },
                             actions = {
                               AnimatedVisibility(
-                                radioListMode != null && !editingList.value && currentDestination == AppDestinations.STATIONS,
-                                exit = slideOutHorizontally(targetOffsetX = { fullWidth -> fullWidth * 2 }),
-                                enter = slideInHorizontally(initialOffsetX = { fullWidth -> fullWidth * 2 })
-                              ) {
-                                IconButton(
-                                  onClick = {
-                                    settingsModel.toggleGridView()
-                                  }
-                                ) {
-                                  Icon(
-                                    imageVector = if (radioListMode == true) Icons.AutoMirrored.Rounded.ViewList else Icons.Rounded.GridView,
-                                    contentDescription = "Switch View"
-                                  )
-                                }
-                              }
-                              AnimatedVisibility(
-                                currentDestination != AppDestinations.DISCOVER && !editingList.value,
+                                currentDestination != AppDestinations.DISCOVER,
                                 exit = slideOutHorizontally(targetOffsetX = { fullWidth -> fullWidth * 2 }),
                                 enter = slideInHorizontally(initialOffsetX = { fullWidth -> fullWidth * 2 })
                               ) {
@@ -505,78 +426,6 @@ class MainActivity : ComponentActivity() {
                               }
                             }
                           )
-                        },
-                        floatingActionButton = {
-                          AnimatedVisibility(
-                            visible = ((!lazyGridState.canScrollBackward && radioListMode == true) || (!lazyListState.canScrollBackward) && radioListMode == false) && !editingList.value && currentDestination == AppDestinations.STATIONS,
-                            exit = slideOutHorizontally(targetOffsetX = { fullWidth ->
-                              fullWidth * 2 * if (isWide) {
-                                -1
-                              } else {
-                                1
-                              }
-                            }),
-                            enter = slideInHorizontally(
-                              initialOffsetX = { fullWidth ->
-                                fullWidth * 2 * if (isWide) {
-                                  -1
-                                } else {
-                                  1
-                                }
-                              },
-                              animationSpec = tween(delayMillis = 320)
-                            )
-                          ) {
-                            FloatingActionButton(
-                              onClick = {
-                                showAddDialog.value = true
-                              },
-                              modifier = Modifier.padding(bottom = fabMiniInset),
-                              containerColor = animatedFabColor.value
-                            ) {
-                              Icon(
-                                Icons.Rounded.Add,
-                                contentDescription = "Add",
-                                tint = animatedFabIconTint.value
-                              )
-                            }
-                          }
-                          AnimatedVisibility(
-                            visible = editingList.value,
-                            exit = slideOutHorizontally(targetOffsetX = { fullWidth ->
-                              fullWidth * 2 * if (isWide) {
-                                -1
-                              } else {
-                                1
-                              }
-                            }),
-                            enter = slideInHorizontally(initialOffsetX = { fullWidth ->
-                              fullWidth * 2 * if (isWide) {
-                                -1
-                              } else {
-                                1
-                              }
-                            }),
-                          ) {
-                            FloatingActionButton(
-                              onClick = {
-                                confirmEdit.value = true
-                              },
-                              modifier = Modifier.padding(bottom = fabMiniInset),
-                              containerColor = MaterialTheme.colorScheme.tertiary
-                            ) {
-                              Icon(
-                                Icons.Rounded.Check,
-                                contentDescription = "Add",
-                                tint = MaterialTheme.colorScheme.onTertiary
-                              )
-                            }
-                          }
-                        },
-                        floatingActionButtonPosition = if (isWide) {
-                          FabPosition.Start
-                        } else {
-                          FabPosition.End
                         },
                         bottomBar = {
                           // On wide layouts the Now Playing surface lives in the supporting pane
@@ -756,24 +605,15 @@ class MainActivity : ComponentActivity() {
                               }
 
                               AppDestinations.STATIONS -> {
-                                MyRadios(
-                                  innerPadding = contentInnerPadding,
-                                  deleteRadio = { station ->
-                                    mainActivityViewModel?.deleteStation(station)
-                                  },
-                                  editRadio = { newStation ->
-                                    mainActivityViewModel?.editStation(newStation)
-                                  },
-                                  editingList = editingList,
-                                  confirmEdit = confirmEdit,
-                                  editAllStations = { stations ->
-                                    scope.launch {
-                                      mainActivityViewModel?.editAllStations(stations)
-                                    }
-                                  },
-                                  lazyListState = lazyListState,
-                                  lazyGridState = lazyGridState
-                                )
+                                mainActivityViewModel?.let { radioViewModel ->
+                                  RadioScreen(
+                                    innerPadding = contentInnerPadding,
+                                    viewModel = radioViewModel,
+                                    playerState = playerState,
+                                    player = mediaController,
+                                    stationsOnly = true
+                                  )
+                                }
                               }
 
                               AppDestinations.DISCOVER -> {
@@ -894,23 +734,6 @@ class MainActivity : ComponentActivity() {
               }
             }
 
-          }
-        }
-
-        when {
-          showAddDialog.value -> {
-            AddStationSheet(
-              hideSheet = {
-                showAddDialog.value = false
-              },
-              addData = { stations ->
-                mainActivityViewModel?.addStation(
-                  stations
-                )
-              },
-              currentStationCount = mainActivityViewModel?.savedStationsDB?.savedStations?.value?.size
-                ?: 0
-            )
           }
         }
 

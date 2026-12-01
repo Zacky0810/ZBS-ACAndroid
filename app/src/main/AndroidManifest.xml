@@ -21,7 +21,7 @@
 
 
     <application
-        android:name=".AppSetup"
+        android:name="com.larvey.azuracastplayer.AppSetup"
         android:allowBackup="true"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:enableOnBackInvokedCallback="true"
@@ -43,7 +43,7 @@
             android:value="com.larvey.azuracastplayer.session.cast.CastOptionsProvider" />
 
         <activity
-            android:name=".ui.mainActivity.MainActivity"
+            android:name="com.larvey.azuracastplayer.ui.mainActivity.MainActivity"
             android:exported="true"
             android:hardwareAccelerated="true"
             android:launchMode="singleTop"
@@ -57,7 +57,7 @@
             </intent-filter>
         </activity>
         <service
-            android:name=".session.MusicPlayerService"
+            android:name="com.larvey.azuracastplayer.session.MusicPlayerService"
             android:exported="true"
             android:foregroundServiceType="mediaPlayback">
 

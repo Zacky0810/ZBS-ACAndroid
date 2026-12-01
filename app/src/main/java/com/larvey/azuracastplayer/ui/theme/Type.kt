@@ -6,7 +6,7 @@ import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
-import com.larvey.azuracastplayer.R
+import com.zbsuk.radioplayer.R
 
 /**
  * App-wide rounded typeface: Nunito, a rounded humanist variable font (SIL OFL 1.1 — license

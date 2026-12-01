@@ -36,7 +36,7 @@ import com.google.common.collect.ImmutableList
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 import com.larvey.azuracastplayer.AppSetup
-import com.larvey.azuracastplayer.R
+import com.zbsuk.radioplayer.R
 import com.larvey.azuracastplayer.classes.data.DiscoveryJSON
 import com.larvey.azuracastplayer.classes.data.DiscoveryStation
 import com.larvey.azuracastplayer.classes.models.CastManager
@@ -234,6 +234,13 @@ class MusicPlayerService : MediaLibraryService() {
           PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS
         )
         if (error.errorCode in badConnections) {
+          if (nowPlaying.tryZbsStreamHostFallback(player)) {
+            Log.i(
+              TAG,
+              "Retrying ZBS playback with the corrected radio host"
+            )
+            return
+          }
           Log.i(
             TAG,
             "Recoverable stream error; re-preparing the player"

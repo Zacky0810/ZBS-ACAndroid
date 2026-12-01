@@ -14,6 +14,7 @@ import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import com.larvey.azuracastplayer.api.ApiResult
 import com.larvey.azuracastplayer.api.AzuraCastRepository
+import com.larvey.azuracastplayer.api.ZbsRadioRepository
 import com.larvey.azuracastplayer.classes.data.StationJSON
 import com.larvey.azuracastplayer.classes.data.ZbsNowPlayingDto
 import com.larvey.azuracastplayer.utils.fixHttps
@@ -53,6 +54,7 @@ class NowPlayingData(
   val staticData = mutableStateOf<StationJSON?>(null)
   val zbsNowPlayingData = mutableStateOf<Map<Long, ZbsNowPlayingDto>>(emptyMap())
   val selectedZbsStationId = mutableStateOf<Long?>(null)
+  private var zbsHostFallbackAttemptedForStationId: Long? = null
 
   var nowPlayingURL = mutableStateOf("")
   var nowPlayingShortCode = mutableStateOf("")
@@ -123,6 +125,7 @@ class NowPlayingData(
     mediaPlayer: Player?
   ) {
     mediaPlayer?.stop()
+    zbsHostFallbackAttemptedForStationId = null
     staticData.value = null
     nowPlayingMount.value = streamUrl
     nowPlayingURL.value = ""
@@ -149,6 +152,28 @@ class NowPlayingData(
     mediaPlayer?.setMediaItem(item)
     mediaPlayer?.prepare()
     mediaPlayer?.play()
+  }
+
+  /** Retries the current ZBS stream with the corrected host once after a playback error. */
+  fun tryZbsStreamHostFallback(mediaPlayer: Player): Boolean {
+    val stationId = selectedZbsStationId.value ?: return false
+    if (zbsHostFallbackAttemptedForStationId == stationId) return false
+    val currentItem = mediaPlayer.currentMediaItem ?: return false
+    val currentUrl = currentItem.localConfiguration?.uri?.toString()
+      ?: currentItem.mediaId
+    val fallbackUrl = ZbsRadioRepository.fallbackStreamUrl(currentUrl) ?: return false
+
+    zbsHostFallbackAttemptedForStationId = stationId
+    nowPlayingMount.value = fallbackUrl
+    mediaPlayer.setMediaItem(
+      currentItem.buildUpon()
+        .setMediaId(fallbackUrl)
+        .setUri(fallbackUrl.toUri())
+        .build()
+    )
+    mediaPlayer.prepare()
+    mediaPlayer.play()
+    return true
   }
 
   /** Fetches a station's metadata into [staticDataMap] (list/grid display). */

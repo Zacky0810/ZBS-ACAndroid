@@ -75,7 +75,7 @@ import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
 import coil3.request.crossfade
 import coil3.request.placeholder
-import com.larvey.azuracastplayer.R
+import com.zbsuk.radioplayer.R
 import com.larvey.azuracastplayer.classes.data.SavedStation
 import com.larvey.azuracastplayer.utils.conditional
 import com.larvey.azuracastplayer.utils.fixHttps

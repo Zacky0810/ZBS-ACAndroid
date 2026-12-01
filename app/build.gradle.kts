@@ -7,11 +7,11 @@ plugins {
 }
 
 android {
-  namespace = "com.larvey.azuracastplayer"
+  namespace = "com.zbsuk.radioplayer"
   compileSdk = 36
 
   defaultConfig {
-    applicationId = "com.larvey.azuracastplayer"
+    applicationId = "com.zbsuk.radioplayer"
     minSdk = 26
     targetSdk = 36
     // versionCode must strictly increase for the Play Store. CI passes VERSION_CODE

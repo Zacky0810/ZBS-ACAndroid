@@ -80,7 +80,7 @@ import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
 import coil3.request.crossfade
 import coil3.request.placeholder
-import com.larvey.azuracastplayer.R
+import com.zbsuk.radioplayer.R
 import com.larvey.azuracastplayer.classes.data.DiscoveryCategory
 import com.larvey.azuracastplayer.ui.discovery.components.DiscoveryDetails
 import com.larvey.azuracastplayer.utils.fixHttps

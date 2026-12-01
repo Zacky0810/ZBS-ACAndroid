@@ -54,7 +54,7 @@ import androidx.media3.common.Player
 import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
 import coil3.request.crossfade
-import com.larvey.azuracastplayer.R
+import com.zbsuk.radioplayer.R
 import com.larvey.azuracastplayer.api.ZbsRadioRepository
 import com.larvey.azuracastplayer.api.ZbsStationCatalogEntry
 import com.larvey.azuracastplayer.classes.data.ZbsHistoryTrackDto
@@ -76,7 +76,8 @@ fun RadioScreen(
   innerPadding: PaddingValues,
   viewModel: MainActivityViewModel,
   playerState: PlayerState?,
-  player: Player?
+  player: Player?,
+  stationsOnly: Boolean = false
 ) {
   val stations = viewModel.zbsStations.value
   val nowPlayingById = viewModel.zbsNowPlaying.value
@@ -197,25 +198,27 @@ fun RadioScreen(
         }
       }
 
-      item {
-        NowPlayingCard(
-          entry = selectedEntry,
-          data = currentData,
-          playerState = playerState,
-          isSelectedStreamPlaying = isSelectedStreamPlaying,
-          isSelectedStreamActive = isSelectedStreamActive,
-          playbackError = viewModel.zbsPlaybackError.value,
-          onPlayPause = {
-            when {
-              isSelectedStreamPlaying -> player?.pause()
-              isSelectedStreamActive -> player?.play()
-              selectedEntry != null -> viewModel.playZbsStation(selectedEntry, player)
+      if (!stationsOnly) {
+        item {
+          NowPlayingCard(
+            entry = selectedEntry,
+            data = currentData,
+            playerState = playerState,
+            isSelectedStreamPlaying = isSelectedStreamPlaying,
+            isSelectedStreamActive = isSelectedStreamActive,
+            playbackError = viewModel.zbsPlaybackError.value,
+            onPlayPause = {
+              when {
+                isSelectedStreamPlaying -> player?.pause()
+                isSelectedStreamActive -> player?.play()
+                selectedEntry != null -> viewModel.playZbsStation(selectedEntry, player)
+              }
             }
-          }
-        )
+          )
+        }
       }
 
-      if (viewModel.zbsNowPlayingError.value != null) {
+      if (!stationsOnly && viewModel.zbsNowPlayingError.value != null) {
         item {
           ErrorCard(
             message = if (nowPlayingById.isEmpty()) {
@@ -228,7 +231,12 @@ fun RadioScreen(
         }
       }
 
-      item { SectionTitle("Available stations", "Live from ZBS Radio") }
+      item {
+        SectionTitle(
+          if (stationsOnly) "ZBS Radio stations" else "Available stations",
+          "Live from ZBS Radio"
+        )
+      }
       if (stations.isEmpty() && !viewModel.zbsCatalogLoading.value) {
         item {
           Text(
@@ -253,32 +261,34 @@ fun RadioScreen(
         )
       }
 
-      item { SectionTitle("Recently played", selectedEntry?.listing?.name ?: "Select a station") }
-      val history = currentData?.songHistory.orEmpty()
-      if (history.isEmpty()) {
-        item {
-          Surface(
-            color = CardBackground,
-            shape = RoundedCornerShape(18.dp),
-            border = BorderStroke(1.dp, WavePurple.copy(alpha = 0.35f))
-          ) {
-            Text(
-              "Recent tracks will appear here when the station reports its listening history.",
-              color = Color(0xFFBFB7D2),
-              style = MaterialTheme.typography.bodyMedium,
-              modifier = Modifier.padding(16.dp)
-            )
+      if (!stationsOnly) {
+        item { SectionTitle("Recently played", selectedEntry?.listing?.name ?: "Select a station") }
+        val history = currentData?.songHistory.orEmpty()
+        if (history.isEmpty()) {
+          item {
+            Surface(
+              color = CardBackground,
+              shape = RoundedCornerShape(18.dp),
+              border = BorderStroke(1.dp, WavePurple.copy(alpha = 0.35f))
+            ) {
+              Text(
+                "Recent tracks will appear here when the station reports its listening history.",
+                color = Color(0xFFBFB7D2),
+                style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier.padding(16.dp)
+              )
+            }
           }
-        }
-      } else {
-        items(
-          count = history.size,
-          key = { index ->
-            val item = history[index]
-            "${activeId}-${item.playedAt}-${item.song?.id ?: index}"
+        } else {
+          items(
+            count = history.size,
+            key = { index ->
+              val item = history[index]
+              "${activeId}-${item.playedAt}-${item.song?.id ?: index}"
+            }
+          ) { index ->
+            HistoryCard(history[index])
           }
-        ) { index ->
-          HistoryCard(history[index])
         }
       }
     }

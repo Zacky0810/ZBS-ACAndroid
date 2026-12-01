@@ -12,12 +12,15 @@ import com.larvey.azuracastplayer.classes.data.ZbsStationDto
 import com.larvey.azuracastplayer.classes.data.toStationNowPlaying
 import com.larvey.azuracastplayer.classes.data.toStationPlayingNext
 import com.larvey.azuracastplayer.classes.data.toStationSongHistory
+import kotlinx.coroutines.test.runTest
+import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.Test
+import retrofit2.Response
 
 class ZbsRadioRepositoryTest {
 
   @Test
-  fun `selects default mount from station details without rewriting its URL`() {
+  fun `uses corrected host from station details for the initial stream attempt`() {
     val details = ZbsStationDto(
       listenUrl = "https://radio.zbgb.co.uk/listen/havant/radio.mp3",
       mounts = listOf(
@@ -33,7 +36,7 @@ class ZbsRadioRepositoryTest {
 
     val choice = ZbsRadioRepository.preferredStream(details)
 
-    assertThat(choice?.url).isEqualTo("https://radio.zbgb.co.uk/listen/havant/radio.mp3")
+    assertThat(choice?.url).isEqualTo("https://radio.zbsgb.co.uk/listen/havant/radio.mp3")
     assertThat(choice?.bitrate).isEqualTo(192)
   }
 
@@ -50,6 +53,62 @@ class ZbsRadioRepositoryTest {
 
     assertThat(ZbsRadioRepository.preferredStream(details)?.url)
       .isEqualTo("https://radio.example.test/live.m3u8")
+  }
+
+  @Test
+  fun `preserves stream URLs that do not use the known incorrect host`() {
+    val url = "https://streams.example.test/listen/station/live.mp3"
+    val details = ZbsStationDto(
+      mounts = listOf(ZbsMountDto(url = url, isDefault = true))
+    )
+
+    assertThat(ZbsRadioRepository.preferredStream(details)?.url).isEqualTo(url)
+  }
+
+  @Test
+  fun `corrected host fallback preserves stream path and query`() {
+    assertThat(
+      ZbsRadioRepository.fallbackStreamUrl(
+        "https://radio.zbgb.co.uk/listen/havant/radio.mp3?source=app"
+      )
+    ).isEqualTo(
+      "https://radio.zbsgb.co.uk/listen/havant/radio.mp3?source=app"
+    )
+  }
+
+  @Test
+  fun `does not rewrite unrelated fallback hosts`() {
+    assertThat(
+      ZbsRadioRepository.fallbackStreamUrl("https://streams.example.test/live.mp3")
+    ).isNull()
+  }
+
+  @Test
+  fun `retries station details after rate limiting`() = runTest {
+    val api = object : ZbsRadioApi {
+      var detailRequests = 0
+
+      override suspend fun getStations(): Response<List<ZbsStationDto>> =
+        Response.success(listOf(ZbsStationDto(id = 1)))
+
+      override suspend fun getStationDetails(stationId: Long): Response<ZbsStationDto> {
+        detailRequests++
+        return if (detailRequests == 1) {
+          Response.error(429, "rate limited".toResponseBody())
+        } else {
+          Response.success(ZbsStationDto(id = stationId))
+        }
+      }
+
+      override suspend fun getNowPlaying(): Response<List<ZbsNowPlayingDto>> =
+        Response.success(emptyList())
+    }
+
+    val result = ZbsRadioRepository(api).getStationCatalog()
+
+    assertThat(result).isInstanceOf(ApiResult.Success::class.java)
+    assertThat(api.detailRequests).isEqualTo(2)
+    assertThat((result as ApiResult.Success).data.single().details?.id).isEqualTo(1L)
   }
 
   @Test
