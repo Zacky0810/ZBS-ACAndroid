@@ -2,6 +2,8 @@ package com.larvey.azuracastplayer.hiltModules
 
 import com.larvey.azuracastplayer.api.AzuraCastApi
 import com.larvey.azuracastplayer.api.CacheBustingInterceptor
+import com.larvey.azuracastplayer.api.ZbsRadioApi
+import com.larvey.azuracastplayer.api.ZbsRadioRepository
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -62,4 +64,14 @@ object NetworkModule {
   @Singleton
   fun provideAzuraCastApi(retrofit: Retrofit): AzuraCastApi =
     retrofit.create(AzuraCastApi::class.java)
+
+  @Provides
+  @Singleton
+  fun provideZbsRadioApi(client: OkHttpClient): ZbsRadioApi =
+    Retrofit.Builder()
+      .baseUrl(ZbsRadioRepository.API_BASE_URL)
+      .client(client)
+      .addConverterFactory(GsonConverterFactory.create())
+      .build()
+      .create(ZbsRadioApi::class.java)
 }

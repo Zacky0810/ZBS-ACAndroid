@@ -9,11 +9,13 @@ import androidx.core.net.toUri
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.MediaMetadata.MEDIA_TYPE_MUSIC
+import androidx.media3.common.MediaMetadata.MEDIA_TYPE_RADIO_STATION
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import com.larvey.azuracastplayer.api.ApiResult
 import com.larvey.azuracastplayer.api.AzuraCastRepository
 import com.larvey.azuracastplayer.classes.data.StationJSON
+import com.larvey.azuracastplayer.classes.data.ZbsNowPlayingDto
 import com.larvey.azuracastplayer.utils.fixHttps
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
@@ -49,6 +51,8 @@ class NowPlayingData(
   val staticDataMap = mutableStateMapOf<Pair<String, String>, StationJSON>()
 
   val staticData = mutableStateOf<StationJSON?>(null)
+  val zbsNowPlayingData = mutableStateOf<Map<Long, ZbsNowPlayingDto>>(emptyMap())
+  val selectedZbsStationId = mutableStateOf<Long?>(null)
 
   var nowPlayingURL = mutableStateOf("")
   var nowPlayingShortCode = mutableStateOf("")
@@ -96,6 +100,7 @@ class NowPlayingData(
     mediaPlayer: Player?
   ) {
     mediaPlayer?.stop()
+    selectedZbsStationId.value = null
     nowPlayingMount.value = mountURI.toString().fixHttps()
     nowPlayingURL.value = url
     nowPlayingShortCode.value = shortCode
@@ -106,6 +111,44 @@ class NowPlayingData(
       mediaPlayer = mediaPlayer,
       reset = true
     )
+  }
+
+  /** Starts a ZBS stream using the already-validated station-detail URL. */
+  fun setZbsPlaybackSource(
+    streamUrl: String,
+    stationId: Long,
+    stationName: String,
+    shortcode: String,
+    nowPlaying: ZbsNowPlayingDto?,
+    mediaPlayer: Player?
+  ) {
+    mediaPlayer?.stop()
+    staticData.value = null
+    nowPlayingMount.value = streamUrl
+    nowPlayingURL.value = ""
+    nowPlayingShortCode.value = shortcode
+    selectedZbsStationId.value = stationId
+
+    val song = nowPlaying?.nowPlaying?.song
+    val metadata = MediaMetadata.Builder()
+      .setMediaType(MEDIA_TYPE_RADIO_STATION)
+      .setDisplayTitle(
+        song?.title?.takeIf(String::isNotBlank)
+          ?: song?.text?.takeIf(String::isNotBlank)
+          ?: stationName
+      )
+      .setArtist(song?.artist?.takeIf(String::isNotBlank))
+      .setAlbumTitle(song?.album?.takeIf(String::isNotBlank))
+      .setArtworkUri(song?.art?.takeIf(String::isNotBlank)?.toUri())
+      .build()
+    val item = MediaItem.Builder()
+      .setMediaId(streamUrl)
+      .setUri(streamUrl.toUri())
+      .setMediaMetadata(metadata)
+      .build()
+    mediaPlayer?.setMediaItem(item)
+    mediaPlayer?.prepare()
+    mediaPlayer?.play()
   }
 
   /** Fetches a station's metadata into [staticDataMap] (list/grid display). */

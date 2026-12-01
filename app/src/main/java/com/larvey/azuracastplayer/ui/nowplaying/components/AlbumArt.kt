@@ -38,14 +38,20 @@ fun NowPlayingAlbumArt(
   playerState: PlayerState,
   sharedTransitionScope: SharedTransitionScope,
   animatedVisibilityScope: AnimatedVisibilityScope,
+  artworkUrl: String? = null,
+  albumDescription: String? = null,
 ) {
-  AnimatedContent(playerState.mediaMetadata.artworkUri.toString()) { url ->
+  val url = artworkUrl?.takeIf(String::isNotBlank)
+    ?: playerState.mediaMetadata.artworkUri?.toString().orEmpty()
+  val description = albumDescription
+    ?: playerState.mediaMetadata.albumTitle?.toString().orEmpty()
+  AnimatedContent(url) { animatedUrl ->
     with(sharedTransitionScope) {
       AsyncImage(
         model = ImageRequest.Builder(LocalContext.current)
-          .data(url.fixHttps())
+          .data(animatedUrl.fixHttps())
           .crossfade(true)
-          .placeholderMemoryCacheKey(url.fixHttps())
+          .placeholderMemoryCacheKey(animatedUrl.fixHttps())
           .placeholder(
             if (MaterialTheme.colorScheme.isDark()) {
               R.drawable.loading_image_dark
@@ -53,9 +59,9 @@ fun NowPlayingAlbumArt(
               R.drawable.loading_image
             }
           )
-          .diskCacheKey(url.fixHttps())
+          .diskCacheKey(animatedUrl.fixHttps())
           .build(),
-        contentDescription = "${playerState.mediaMetadata.albumTitle}",
+        contentDescription = description,
         contentScale = ContentScale.FillBounds,
         error = if (MaterialTheme.colorScheme.isDark()) {
           painterResource(R.drawable.image_loading_failed_dark)
@@ -66,7 +72,7 @@ fun NowPlayingAlbumArt(
           .padding(12.dp)
           .aspectRatio(1f)
           .sharedElement(
-            rememberSharedContentState(key = url.fixHttps()),
+            rememberSharedContentState(key = animatedUrl.fixHttps()),
             animatedVisibilityScope = animatedVisibilityScope,
             boundsTransform = BoundsTransform { initialBounds, targetBounds ->
               spring(

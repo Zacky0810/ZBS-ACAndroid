@@ -11,6 +11,7 @@ import androidx.core.graphics.ColorUtils.colorToHSL
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.media3.session.MediaLibraryService
+import androidx.media3.common.Player
 import androidx.palette.graphics.Palette
 import coil3.ImageLoader
 import coil3.request.ImageRequest
@@ -22,14 +23,19 @@ import com.larvey.azuracastplayer.classes.models.CastManager
 import com.larvey.azuracastplayer.classes.models.NowPlayingData
 import com.larvey.azuracastplayer.classes.models.SavedStationsDB
 import com.larvey.azuracastplayer.classes.models.SharedMediaController
-import com.larvey.azuracastplayer.utils.clampHsl
+import com.larvey.azuracastplayer.api.ApiResult
+import com.larvey.azuracastplayer.api.ZbsRadioRepository
+import com.larvey.azuracastplayer.api.ZbsStationCatalogEntry
+import com.larvey.azuracastplayer.classes.data.ZbsNowPlayingDto
 import com.larvey.azuracastplayer.utils.fixHttps
+import com.larvey.azuracastplayer.utils.clampHsl
 import com.larvey.azuracastplayer.utils.weightedRandomColors
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
@@ -41,15 +47,31 @@ class MainActivityViewModel @Inject constructor(
   val savedStationsDB: SavedStationsDB,
   val sharedMediaController: SharedMediaController,
   val castManager: CastManager,
+  private val zbsRadioRepository: ZbsRadioRepository,
   private val application: Application
 ) : ViewModel() {
 
   var palette = mutableStateOf<Palette?>(null)
   var colorList = mutableStateOf(List(9) { Color.Gray })
+  val zbsStations = mutableStateOf<List<ZbsStationCatalogEntry>>(emptyList())
+  val zbsNowPlaying = mutableStateOf<Map<Long, ZbsNowPlayingDto>>(emptyMap())
+  val zbsCatalogLoading = mutableStateOf(true)
+  val zbsNowPlayingLoading = mutableStateOf(false)
+  val zbsCatalogError = mutableStateOf<String?>(null)
+  val zbsNowPlayingError = mutableStateOf<String?>(null)
+  val zbsPlaybackError = mutableStateOf<String?>(null)
 
   private var fetchData = mutableStateOf(true)
 
   init {
+    viewModelScope.launch {
+      refreshZbsStationCatalog()
+      refreshZbsNowPlaying()
+      while (isActive) {
+        delay(30_000)
+        refreshZbsNowPlaying()
+      }
+    }
     viewModelScope.launch {
       while (!savedStationsDB.savedStations.value.isNullOrEmpty()) {
         updateRadioList()
@@ -59,6 +81,81 @@ class MainActivityViewModel @Inject constructor(
     viewModelScope.launch {
       getStationList(false)
     }
+  }
+
+  private suspend fun refreshZbsStationCatalog() {
+    zbsCatalogLoading.value = true
+    zbsCatalogError.value = null
+    when (val result = zbsRadioRepository.getStationCatalog()) {
+      is ApiResult.Success -> {
+        zbsStations.value = result.data
+        zbsCatalogLoading.value = false
+      }
+
+      is ApiResult.Failure -> {
+        zbsCatalogError.value = result.messageForDisplay()
+        zbsCatalogLoading.value = false
+      }
+    }
+  }
+
+  private suspend fun refreshZbsNowPlaying() {
+    zbsNowPlayingLoading.value = zbsNowPlaying.value.isEmpty()
+    when (val result = zbsRadioRepository.getNowPlaying()) {
+      is ApiResult.Success -> {
+        val nowPlayingById = result.data.mapNotNull { item ->
+          item.station?.id?.let { it to item }
+        }.toMap()
+        zbsNowPlaying.value = nowPlayingById
+        nowPlayingData.zbsNowPlayingData.value = nowPlayingById
+        zbsNowPlayingError.value = null
+      }
+
+      is ApiResult.Failure -> zbsNowPlayingError.value = result.messageForDisplay()
+    }
+    zbsNowPlayingLoading.value = false
+  }
+
+  fun refreshZbsRadioData() {
+    viewModelScope.launch {
+      refreshZbsStationCatalog()
+      refreshZbsNowPlaying()
+    }
+  }
+
+  fun playZbsStation(station: ZbsStationCatalogEntry, player: Player?) {
+    val detail = station.details
+    if (detail == null) {
+      zbsPlaybackError.value = station.detailError ?: "Station details are unavailable"
+      return
+    }
+    val stream = ZbsRadioRepository.preferredStream(detail)
+    if (stream == null) {
+      zbsPlaybackError.value =
+        "No valid stream URL was provided by the station details. Check the station configuration."
+      return
+    }
+    val stationId = station.listing.id
+    if (stationId == null) {
+      zbsPlaybackError.value = "Station details did not include a station ID"
+      return
+    }
+    val shortcode = detail.shortcode ?: station.listing.shortcode ?: stationId.toString()
+    zbsPlaybackError.value = null
+    nowPlayingData.setZbsPlaybackSource(
+      streamUrl = stream.url,
+      stationId = stationId,
+      stationName = detail.name ?: station.listing.name ?: "ZBS Radio",
+      shortcode = shortcode,
+      nowPlaying = zbsNowPlaying.value[stationId],
+      mediaPlayer = player
+    )
+  }
+
+  private fun ApiResult.Failure.messageForDisplay(): String = when (this) {
+    is ApiResult.Failure.Http -> "HTTP $code: $message"
+    is ApiResult.Failure.Network -> cause.message ?: "Network request failed"
+    is ApiResult.Failure.Unexpected -> cause.message ?: "Unexpected API response"
   }
 
   private fun updateRadioList() {

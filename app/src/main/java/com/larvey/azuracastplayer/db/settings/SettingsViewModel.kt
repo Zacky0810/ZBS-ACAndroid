@@ -21,14 +21,14 @@ class SettingsViewModel(private val userPreferences: UserPreferences) : ViewMode
     userPreferences.themeTypeFlow.map { it }.stateIn(
       scope = viewModelScope,
       started = SharingStarted.WhileSubscribed(5_000),
-      initialValue = ThemeTypes.SYSTEM
+      initialValue = ThemeTypes.DARK
     )
 
   val isDynamic: StateFlow<Boolean> =
     userPreferences.isDynamicThemeFlow.map { it }.stateIn(
       scope = viewModelScope,
       started = SharingStarted.WhileSubscribed(5_000),
-      initialValue = true
+      initialValue = false
     )
 
   val androidAutoLayout: StateFlow<AndroidAutoLayouts> =

@@ -49,6 +49,7 @@ import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.GridView
 import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.rounded.Radio
+import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.BottomAppBar
 import androidx.compose.material3.DrawerValue
@@ -113,6 +114,7 @@ import com.larvey.azuracastplayer.ui.mainActivity.components.FloatingExpressiveN
 import com.larvey.azuracastplayer.ui.mainActivity.components.MiniPlayer
 import com.larvey.azuracastplayer.ui.mainActivity.radios.MyRadios
 import com.larvey.azuracastplayer.ui.mainActivity.settings.SettingsSheet
+import com.larvey.azuracastplayer.ui.mainActivity.radios.RadioScreen
 import com.larvey.azuracastplayer.ui.nowplaying.ExpandingNowPlayer
 import com.larvey.azuracastplayer.ui.nowplaying.NowPlayingPane
 import com.larvey.azuracastplayer.ui.nowplaying.rememberExpandingPlayerState
@@ -135,6 +137,11 @@ enum class AppDestinations(
   val icon: ImageVector,
   val title: String,
 ) {
+  RADIO(
+    "Radio",
+    Icons.Rounded.MusicNote,
+    "ZBS Radio"
+  ),
   STATIONS(
     "Stations",
     Icons.Rounded.Radio,
@@ -267,7 +274,7 @@ class MainActivity : ComponentActivity() {
           excludedBounds = systemDirective.excludedBounds
         )
         val navigator = rememberSupportingPaneScaffoldNavigator(scaffoldDirective = customDirective)
-        var currentDestination by rememberSaveable { mutableStateOf(AppDestinations.STATIONS) }
+        var currentDestination by rememberSaveable { mutableStateOf(AppDestinations.RADIO) }
         val discoveryViewingStation = remember { mutableStateOf(false) }
         // Briefly true while the discover detail pane is animating away, so the Now Playing pane
         // waits for it to finish instead of both moving at once (which jitters).
@@ -463,7 +470,7 @@ class MainActivity : ComponentActivity() {
                                 }
                               }
                               AnimatedVisibility(
-                                currentDestination == AppDestinations.STATIONS && !editingList.value,
+                                currentDestination != AppDestinations.DISCOVER && !editingList.value,
                                 exit = slideOutHorizontally(targetOffsetX = { fullWidth -> fullWidth * 2 }),
                                 enter = slideInHorizontally(initialOffsetX = { fullWidth -> fullWidth * 2 })
                               ) {
@@ -737,6 +744,17 @@ class MainActivity : ComponentActivity() {
                             }
                           ) { destination ->
                             when (destination) {
+                              AppDestinations.RADIO -> {
+                                mainActivityViewModel?.let { radioViewModel ->
+                                  RadioScreen(
+                                    innerPadding = contentInnerPadding,
+                                    viewModel = radioViewModel,
+                                    playerState = playerState,
+                                    player = mediaController
+                                  )
+                                }
+                              }
+
                               AppDestinations.STATIONS -> {
                                 MyRadios(
                                   innerPadding = contentInnerPadding,

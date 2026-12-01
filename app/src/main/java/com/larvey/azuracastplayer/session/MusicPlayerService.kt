@@ -180,6 +180,7 @@ class MusicPlayerService : MediaLibraryService() {
         nowPlaying.nowPlayingShortCode.value = ""
         nowPlaying.nowPlayingMount.value = ""
         nowPlaying.nowPlayingURL.value = ""
+        nowPlaying.selectedZbsStationId.value = null
         val scheduler = AndroidAlarmScheduler(applicationContext)
         SleepItem(LocalDateTime.now()).let(scheduler::cancel)
         isSleeping.value = false
@@ -202,7 +203,11 @@ class MusicPlayerService : MediaLibraryService() {
 
     player.addListener(object : Player.Listener {
       override fun onMediaMetadataChanged(mediaMetadata: MediaMetadata) {
-        if (nowPlaying.nowPlayingURL.value != "" && nowPlaying.nowPlayingShortCode.value != "") {
+        if (
+          nowPlaying.selectedZbsStationId.value == null &&
+          nowPlaying.nowPlayingURL.value != "" &&
+          nowPlaying.nowPlayingShortCode.value != ""
+        ) {
           Log.d(
             TAG,
             "Media metadata changed; refreshing ${nowPlaying.nowPlayingURL.value}"
@@ -559,6 +564,14 @@ class MusicPlayerService : MediaLibraryService() {
           }
           shortCode = item?.shortcode ?: ""
           url = item?.url ?: ""
+          if (
+            item == null &&
+            nowPlaying.selectedZbsStationId.value != null &&
+            nowPlaying.nowPlayingMount.value == route.mount
+          ) {
+            shortCode = nowPlaying.nowPlayingShortCode.value
+            url = nowPlaying.nowPlayingURL.value
+          }
           updatedMediaItems = mediaItems.map { it.buildUpon().setUri(it.mediaId).build() }
             .toMutableList()
         }
@@ -927,6 +940,7 @@ class MusicPlayerService : MediaLibraryService() {
     nowPlaying.nowPlayingShortCode.value = ""
     nowPlaying.nowPlayingURL.value = ""
     nowPlaying.nowPlayingMount.value = ""
+    nowPlaying.selectedZbsStationId.value = null
     unregisterReceiver(receiver)
     super.onDestroy()
     android.os.Process.killProcess(android.os.Process.myPid())

@@ -34,11 +34,11 @@ class UserPreferences(private val dataStore: DataStore<Preferences>) {
   }
 
   val isDynamicThemeFlow: Flow<Boolean> = dataStore.data.map { preferences ->
-    preferences[isDynamicTheme] != false
+    preferences[isDynamicTheme] == true
   }
 
   val themeTypeFlow: Flow<ThemeTypes> = dataStore.data.map { preferences ->
-    ThemeTypes.entries[preferences[themeType] ?: 0]
+    ThemeTypes.entries[preferences[themeType] ?: ThemeTypes.DARK.ordinal]
   }
 
   val androidAutoLayoutFlow: Flow<AndroidAutoLayouts> = dataStore.data.map { preferences ->

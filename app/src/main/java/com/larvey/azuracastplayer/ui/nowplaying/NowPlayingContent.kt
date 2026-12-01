@@ -21,7 +21,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
@@ -42,6 +44,9 @@ import androidx.navigation.compose.rememberNavController
 import androidx.palette.graphics.Palette
 import com.larvey.azuracastplayer.db.settings.SettingsViewModel
 import com.larvey.azuracastplayer.db.settings.SettingsViewModel.SettingsModelProvider
+import com.larvey.azuracastplayer.classes.data.toStationNowPlaying
+import com.larvey.azuracastplayer.classes.data.toStationPlayingNext
+import com.larvey.azuracastplayer.classes.data.toStationSongHistory
 import com.larvey.azuracastplayer.ui.nowplaying.components.AnimatedBackgroundColor
 import com.larvey.azuracastplayer.ui.nowplaying.components.BlurImageBackground
 import com.larvey.azuracastplayer.ui.nowplaying.components.NowPlayingAlbumArt
@@ -80,6 +85,17 @@ fun NowPlayingContent(
   val nowPlayingViewModel: NowPlayingViewModel = viewModel()
 
   val playerState = nowPlayingViewModel.sharedMediaController.playerState.value ?: return
+  val zbsStationId = nowPlayingViewModel.nowPlayingData.selectedZbsStationId.value
+  val zbsData = zbsStationId?.let {
+    nowPlayingViewModel.nowPlayingData.zbsNowPlayingData.value[it]
+  }
+  val zbsSong = zbsData?.nowPlaying?.song
+  val currentNowPlaying = zbsData?.nowPlaying?.toStationNowPlaying()
+    ?: nowPlayingViewModel.nowPlayingData.staticData.value?.nowPlaying
+  val songHistory = zbsData?.songHistory?.mapNotNull { it.toStationSongHistory() }
+    ?: nowPlayingViewModel.nowPlayingData.staticData.value?.songHistory
+  val playingNext = zbsData?.playingNext?.toStationPlayingNext()
+    ?: nowPlayingViewModel.nowPlayingData.staticData.value?.playingNext
 
   val castManager = nowPlayingViewModel.castManager
   var showCastSheet by remember { mutableStateOf(false) }
@@ -162,7 +178,7 @@ fun NowPlayingContent(
           playerState = playerState,
           currentMount = nowPlayingViewModel.nowPlayingData.staticData.value?.station?.mounts?.find { it.url == playerState.currentMediaItem?.mediaId },
           palette = palette?.value,
-          nowPlaying = { nowPlayingViewModel.nowPlayingData.staticData.value?.nowPlaying },
+          nowPlaying = { currentNowPlaying },
           isSleeping = nowPlayingViewModel.sharedMediaController.isSleeping
         )
       }
@@ -217,10 +233,24 @@ fun NowPlayingContent(
                 playerState = playerState,
                 sharedTransitionScope = this@SharedTransitionLayout,
                 animatedVisibilityScope = this@composable,
+                artworkUrl = zbsSong?.art,
+                albumDescription = zbsSong?.album,
+              )
+              Text(
+                zbsData?.station?.name
+                  ?: nowPlayingViewModel.nowPlayingData.staticData.value?.station?.name
+                  ?: nowPlayingViewModel.nowPlayingData.nowPlayingShortCode.value
+                    .takeIf(String::isNotBlank)
+                  ?: "ZBS Radio",
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.primary
               )
               SongAndArtist(
-                songName = playerState.mediaMetadata?.displayTitle.toString(),
-                artistName = playerState.mediaMetadata?.artist.toString(),
+                songName = zbsSong?.title?.takeIf(String::isNotBlank)
+                  ?: zbsSong?.text?.takeIf(String::isNotBlank)
+                  ?: playerState.mediaMetadata.displayTitle?.toString().orEmpty(),
+                artistName = zbsSong?.artist?.takeIf(String::isNotBlank)
+                  ?: playerState.mediaMetadata.artist?.toString().orEmpty(),
                 small = false
               )
             }
@@ -229,8 +259,8 @@ fun NowPlayingContent(
             NowPlayingHistory(
               innerPadding = innerPadding,
               playerState = playerState,
-              songHistory = nowPlayingViewModel.nowPlayingData.staticData.value?.songHistory,
-              playingNext = nowPlayingViewModel.nowPlayingData.staticData.value?.playingNext,
+              songHistory = songHistory,
+              playingNext = playingNext,
               scrollState = scrollState,
               toggleQueueVisibility = {
                 if (navController.currentDestination?.route == "nowPlaying") {
